@@ -30,7 +30,9 @@ aside button.primary { background:var(--accent); border-color:var(--accent); col
 .tools { padding:9px; border-radius:10px; background:#efe4b4; }
 .tools button { padding:6px 4px; font-size:14px; }
 #list { flex:1; min-height:0; overflow:auto; }
-#list li { margin-bottom:6px; }
+#list li { position:relative; overflow:hidden; border-radius:8px; margin-bottom:6px; }
+#list .t { position:relative; z-index:1; touch-action:pan-y; user-select:none; -webkit-user-select:none; transition:transform .15s; }
+#list .del { position:absolute; top:0; bottom:0; right:0; width:78px; background:#dc2626; border-color:#dc2626; color:#fff; font-weight:800; }
 #list .t { width:100%; text-align:left; background:#e1e4e9; }
 #list .t.on { background:#e1e9ff; border-color:var(--accent); }
 #list .nm { display:block; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
@@ -82,7 +84,7 @@ main { background:#0f1621; flex:1; min-width:0; display:flex; flex-direction:col
 #content.words > div { margin-bottom:.5em; }
 #content.words .w { color:#ffd84d; }
 #content.words .dir { display:none; }
-/* 왼쪽 요점 도표 */
+/* 왼쪽 요점 다이어그램 */
 #map { display:none; position:absolute; left:0; top:calc(77px + env(safe-area-inset-top)); bottom:68px; width:270px; z-index:1; overflow:auto; padding:12px; background:#10131a; border-right:1px solid var(--line); }
 #prompter.withmap #map { display:block; }
 #prompter.withmap #stage { left:270px; }
@@ -189,3 +191,14 @@ dialog p { margin:8px 0; }
 #mapRows .full { flex:1 0 100%; min-width:0; }
 #mapRows label.full select { min-width:0; }
 button:disabled { opacity:.4; cursor:default; }
+#nodeEdit label { display:flex; flex-direction:column; gap:4px; margin-top:12px; }
+#nodeEdit input, #nodeEdit select { font-size:20px; min-height:46px; }
+#mapList ul li { cursor:pointer; }
+#pickBtn { width:100%; }
+summary { cursor:pointer; padding:6px 0; }
+.gdoc { margin:12px 0; padding:12px; border:1px solid var(--line); border-radius:10px; }
+.gdoc input { width:100%; }
+.gdoc p { margin:0; }
+a.button { display:block; text-align:center; padding:10px; border:1px solid var(--line); border-radius:8px; background:#2a2f38; color:var(--text); text-decoration:none; opacity:.4; }
+a.button.ready { background:var(--accent); border-color:var(--accent); font-weight:700; opacity:1; }
+dialog#importDlg { max-height:92dvh; }

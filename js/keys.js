@@ -58,7 +58,7 @@ export function pickKeys(words, max = 4) {
     .map(({ i, label }) => ({ i, label }));
 }
 
-// 도표에서 지금 위치의 칸: 시작 위치가 pos를 넘지 않는 마지막 칸
+// 다이어그램에서 지금 위치의 칸: 시작 위치가 pos를 넘지 않는 마지막 칸
 export function currentNode(nodes, pos) {
   let k = 0;
   for (let i = 1; i < nodes.length; i++) if (nodes[i].start <= pos + 0.5) k = i;

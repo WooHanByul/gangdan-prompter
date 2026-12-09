@@ -1,13 +1,13 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=4';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=4';
-import { countChars, formatTime } from './core.js?v=4';
-import { fileText } from './filetext.js?v=4';
-import { settings, saveSettings } from './settings.js?v=4';
-import { openPrompter } from './prompter.js?v=4';
-import { initLibrary } from './library.js?v=4';
-import { initAds } from './ads.js?v=4';
-import { cleanMap } from './map.js?v=4';
+import * as db from './db.js?v=5';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=5';
+import { countChars, formatTime } from './core.js?v=5';
+import { fileText, googleDocExport } from './filetext.js?v=5';
+import { settings, saveSettings } from './settings.js?v=5';
+import { openPrompter } from './prompter.js?v=5';
+import { initLibrary } from './library.js?v=5';
+import { initAds } from './ads.js?v=5';
+import { cleanMap } from './map.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -69,10 +69,71 @@ function renderList() {
     const date = document.createElement('small');
     date.textContent = `${new Date(s.updated).toLocaleDateString('ko-KR')} · ${s.minutes || settings.minutes}분`;
     b.append(name, date);
-    b.onclick = () => open(s);
-    li.append(b);
+    const del = document.createElement('button');
+    del.className = 'del';
+    del.textContent = '삭제';
+    del.hidden = true;
+    del.setAttribute('aria-label', `${s.title} 삭제`);
+    del.onclick = () => removeScript(s);
+    swipeable(b, del, () => open(s));
+    li.append(del, b);
     return li;
   }));
+}
+
+// 왼쪽으로 밀면 "삭제" 단추가 나온다. 실수로 지워지지 않도록 그 단추를 눌러야 지운다
+const SWIPE = 84;
+let closeSwiped = null;
+function swipeable(item, del, tap) {
+  let from = null, x = 0, opened = false, dragged = false;
+  const place = (to) => {
+    x = to;
+    item.style.transform = to ? `translateX(${to}px)` : '';
+    del.hidden = !to;
+  };
+  const close = () => { opened = false; place(0); };
+  item.onpointerdown = (e) => {
+    if (closeSwiped && closeSwiped !== close) closeSwiped();
+    from = { x: e.clientX, y: e.clientY, base: opened ? -SWIPE : 0 };
+    dragged = false;
+  };
+  item.onpointermove = (e) => {
+    if (!from) return;
+    const dx = e.clientX - from.x;
+    if (!dragged) {
+      if (Math.abs(dx) < 10) return;
+      if (Math.abs(e.clientY - from.y) > Math.abs(dx)) { from = null; return; } // 위아래 넘기기
+      dragged = true;
+      item.setPointerCapture(e.pointerId);
+    }
+    place(Math.max(-SWIPE, Math.min(0, from.base + dx)));
+  };
+  const end = () => {
+    if (from && dragged) {
+      opened = x < -SWIPE / 2;
+      place(opened ? -SWIPE : 0);
+      closeSwiped = close;
+    }
+    from = null;
+  };
+  item.onpointerup = end;
+  item.onpointercancel = end;
+  item.onclick = () => {
+    if (dragged) { dragged = false; return; }
+    if (opened) { close(); return; }
+    tap();
+  };
+}
+
+async function removeScript(script) {
+  if (script === current) { clearTimeout(saveTimer); saveTimer = null; }
+  await db.remove('scripts', script.id);
+  await db.remove('slides', script.id);
+  scripts = scripts.filter((s) => s !== script);
+  if (script !== current) { renderList(); return; }
+  current = null;
+  if (scripts.length) await open([...scripts].sort((a, b) => b.updated - a.updated)[0]);
+  else await create({});
 }
 
 async function open(script) {
@@ -162,7 +223,7 @@ $('startBtn').onclick = async () => {
   const doc = toElement(current.html);
   if (!countChars(spokenText(doc))) { $('saved').textContent = '읽을 글이 없습니다.'; return; }
   const images = (await db.get('slides', current.id).catch(() => null))?.files || [];
-  openPrompter(doc, current, images, () => {});
+  openPrompter(doc, current, images, () => {}, changed);
 };
 
 // ── 파일 ──
@@ -191,7 +252,18 @@ $('backupBtn').onclick = async () => {
 $('txtBtn').onclick = () => {
   if (current) download(`${$('title').value || '원고'}.txt`, spokenText(toElement(editor.innerHTML)), 'text/plain');
 };
-$('importBtn').onclick = () => $('importFile').click();
+$('importBtn').onclick = () => { $('gdocLink').value = ''; gdocLink(); $('importDlg').showModal(); };
+$('pickBtn').onclick = () => { $('importDlg').close(); $('importFile').click(); };
+// 구글 문서는 파일이 아니라서, 링크로 Word 파일을 내려받은 뒤 고른다 (로그인은 구글 화면에서)
+function gdocLink() {
+  const typed = $('gdocLink').value.trim();
+  const url = googleDocExport(typed);
+  if (url) $('gdocGet').href = url; else $('gdocGet').removeAttribute('href');
+  $('gdocGet').classList.toggle('ready', Boolean(url));
+  $('gdocLink').setCustomValidity(typed && !url ? 'Google 문서 링크가 아닙니다.' : '');
+  $('gdocBad').hidden = !typed || Boolean(url);
+}
+$('gdocLink').oninput = gdocLink;
 $('importFile').onchange = async (e) => {
   const file = e.target.files[0];
   e.target.value = '';
@@ -233,14 +305,7 @@ function resetDelete() { sureDelete = false; $('delBtn').textContent = '원고 �
 $('delBtn').onclick = async () => {
   if (!current) return;
   if (!sureDelete) { sureDelete = true; $('delBtn').textContent = '한 번 더 누르면 삭제'; setTimeout(resetDelete, 4000); return; }
-  clearTimeout(saveTimer);
-  saveTimer = null;
-  await db.remove('scripts', current.id);
-  await db.remove('slides', current.id);
-  scripts = scripts.filter((s) => s !== current);
-  current = null;
-  if (scripts.length) await open([...scripts].sort((a, b) => b.updated - a.updated)[0]);
-  else await create({});
+  await removeScript(current);
 };
 
 for (const b of document.querySelectorAll('[data-close]')) b.onclick = () => b.closest('dialog').close();
@@ -265,5 +330,5 @@ initLibrary({ current: () => current, editor, insert, changed });
   }
   navigator.storage?.persist?.().catch(() => {});
   saveSettings();
-  navigator.serviceWorker?.register('sw.js?v=4').catch(() => {});
+  navigator.serviceWorker?.register('sw.js?v=5').catch(() => {});
 })();

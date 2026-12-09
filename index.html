@@ -7,9 +7,9 @@
 <meta name="apple-mobile-web-app-title" content="강단 프롬프터">
 <meta name="theme-color" content="#24205a">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" href="icon-192.png?v=4">
-<link rel="apple-touch-icon" href="icon-180.png?v=4">
-<link rel="stylesheet" href="style.css?v=4">
+<link rel="icon" type="image/png" href="icon-192.png?v=5">
+<link rel="apple-touch-icon" href="icon-180.png?v=5">
+<link rel="stylesheet" href="style.css?v=5">
 <title>강단 프롬프터</title>
 </head>
 <body>
@@ -17,7 +17,7 @@
 <div id="home">
   <aside>
     <div class="brand">
-      <img class="logo" src="lion-logo.jpg?v=4" alt="LION media" width="96" height="44">
+      <img class="logo" src="lion-logo.jpg?v=5" alt="LION media" width="96" height="44">
       <h1>강단 프롬프터</h1>
     </div>
     <div class="row">
@@ -57,7 +57,7 @@
     <div class="row findbar">
       <button id="markBtn">＋ 대지</button>
       <button id="timeBtn">⏱ 대지별 시간</button>
-      <button id="mapBtn">🗺 도표 편집</button>
+      <button id="mapBtn">🗺 다이어그램 편집</button>
       <button id="verseBtn">📖 성경 본문</button>
       <button id="slideBtn">🖼 슬라이드</button>
     </div>
@@ -68,7 +68,7 @@
       <button id="delBtn" class="danger">원고 삭제</button>
     </div>
     <div id="editor" contenteditable="true" spellcheck="false" aria-label="원고 내용"></div>
-    <p class="dim hint">[대괄호]는 나만 보는 지시, {중괄호}는 본문·슬라이드 표시입니다. <b>굵은 글</b>과 "- "로 시작하는 줄은 요점 보기에 나옵니다. 낱말만 짧게 굵게 하면 그것이 요점 단어와 도표에 나옵니다. <span id="saved" role="status"></span></p>
+    <p class="dim hint">[대괄호]는 나만 보는 지시, {중괄호}는 본문·슬라이드 표시입니다. <b>굵은 글</b>과 "- "로 시작하는 줄은 요점 보기에 나옵니다. 낱말만 짧게 굵게 하면 그것이 요점 단어와 다이어그램에 나옵니다. <span id="saved" role="status"></span></p>
   </main>
 </div>
 
@@ -77,7 +77,7 @@
     <div id="content"></div>
     <div id="guide"></div>
   </div>
-  <nav id="map" aria-label="요점 도표"><ol id="mapList"></ol></nav>
+  <nav id="map" aria-label="요점 다이어그램"><ol id="mapList"></ol></nav>
   <div id="topbar">
     <div id="status" role="status"></div>
     <div id="timer">
@@ -95,6 +95,14 @@
   <div id="outline" class="panel" hidden>
     <div class="row"><b>개요</b><span class="grow"></span><button id="outlineClose">닫기</button></div>
     <ul id="outlineList"></ul>
+  </div>
+
+  <div id="nodeEdit" class="panel" hidden>
+    <div class="row"><b>다이어그램 고치기</b><span class="grow"></span><button id="nodeGo" class="primary">▶ 이 칸으로 이동</button><button id="nodeClose">닫기</button></div>
+    <label>제목 <input id="nodeName" maxlength="60"></label>
+    <label>핵심 낱말 (쉼표로 구분) <input id="nodeKeys"></label>
+    <label>색 <select id="nodeTone"></select></label>
+    <p class="dim">고치면 바로 저장됩니다.</p>
   </div>
 
   <div id="card" class="panel" hidden>
@@ -138,7 +146,7 @@
         <option value="points">요점 문장</option>
         <option value="words">요점 단어</option>
       </select>
-      <button id="pMap">🗺 도표</button>
+      <button id="pMap">🗺 다이어그램</button>
       <button id="pScreen">📺 청중</button>
       <button id="setBtn">⚙ 설정</button>
     </div>
@@ -159,6 +167,29 @@
   <div class="row"><button data-close>닫기</button></div>
 </dialog>
 
+<dialog id="importDlg">
+  <h3>불러오기</h3>
+  <p class="dim">Word(.docx·.doc), 한글(.hwp·.hwpx), 텍스트(.txt), 백업(.json)</p>
+  <button id="pickBtn" class="primary big">📂 파일 고르기</button>
+  <p>파일 고르기 창의 왼쪽(둘러보기)에서 <b>OneDrive</b>나 <b>Google Drive</b>를 누르면 그 안의 파일을 열 수 있습니다.</p>
+  <div class="gdoc col">
+    <b>Google 문서 가져오기</b>
+    <input id="gdocLink" type="url" inputmode="url" placeholder="Google 문서의 링크 붙여 넣기" aria-label="Google 문서 링크">
+    <p id="gdocBad" class="warn" hidden>Google 문서의 링크가 아닙니다. 주소가 docs.google.com/document/… 로 시작해야 합니다.</p>
+    <a id="gdocGet" class="button" target="_blank" rel="noopener">① Word 파일로 내려받기</a>
+    <p class="dim">Google 문서 앱이나 화면에서 "링크 복사"를 한 뒤 여기에 붙여 넣으세요. 내려받은 다음 ② 위의 "파일 고르기" → <b>다운로드</b> 폴더에서 고릅니다.</p>
+  </div>
+  <details>
+    <summary>OneDrive·Google Drive가 안 보일 때 (아이패드, 처음 한 번)</summary>
+    <ol class="steps">
+      <li>App Store에서 <b>OneDrive</b> 또는 <b>Google Drive</b> 앱을 설치하고 로그인합니다.</li>
+      <li><b>파일</b> 앱 → 둘러보기 → 위의 <b>⋯</b> 단추 → <b>편집</b>을 누릅니다.</li>
+      <li>OneDrive·Google Drive를 <b>켜고</b> 완료를 누릅니다.</li>
+    </ol>
+  </details>
+  <div class="row"><button data-close>닫기</button></div>
+</dialog>
+
 <dialog id="markDlg">
   <form id="markForm" class="col">
     <h3>대지 넣기</h3>
@@ -176,8 +207,8 @@
 </dialog>
 
 <dialog id="mapDlg" class="wide">
-  <div class="row ahead"><h2>도표 편집</h2><span class="grow"></span><button data-close>닫기</button></div>
-  <p class="dim">고치면 바로 저장됩니다. 색은 <b>기·승·전·결·예화</b> 다섯 가지입니다. "자동"은 순서에 따라 정하고, 제목에 "예화"가 있으면 예화가 됩니다. 직접 고친 도표는 대지를 새로 넣어도 저절로 바뀌지 않습니다.</p>
+  <div class="row ahead"><h2>다이어그램 편집</h2><span class="grow"></span><button data-close>닫기</button></div>
+  <p class="dim">고치면 바로 저장됩니다. 색은 <b>기·승·전·결·예화</b> 다섯 가지입니다. "자동"은 순서에 따라 정하고, 제목에 "예화"가 있으면 예화가 됩니다. 직접 고친 다이어그램은 대지를 새로 넣어도 저절로 바뀌지 않습니다.</p>
   <p id="mapState" role="status" class="warn"></p>
   <ul id="mapRows" class="items"></ul>
   <div class="row"><button id="mapAdd" class="primary">＋ 칸 추가</button><span class="grow"></span><button id="mapReset">자동으로 되돌리기</button></div>
@@ -218,6 +249,6 @@
   addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
 })();
 </script>
-<script type="module" src="js/main.js?v=4"></script>
+<script type="module" src="js/main.js?v=5"></script>
 </body>
 </html>

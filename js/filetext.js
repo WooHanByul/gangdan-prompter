@@ -1,7 +1,7 @@
 // 파일에서 글자만 꺼낸다. .docx·.hwpx는 압축 묶음(zip) 안의 XML이고, .hwp·.doc는 ole.js가 읽는다.
 // 프로그램을 따로 넣지 않고, 브라우저에 들어 있는 압축 해제 기능(DecompressionStream)을 쓴다.
 
-import { isOle, hwpLines, docLines } from './ole.js?v=4';
+import { isOle, hwpLines, docLines } from './ole.js?v=5';
 
 const u16 = (b, i) => b[i] | (b[i + 1] << 8);
 const u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
@@ -92,6 +92,12 @@ export function decodeText(bytes) {
   if (bytes[0] === 0xff && bytes[1] === 0xfe) return as('utf-16le');
   if (bytes[0] === 0xfe && bytes[1] === 0xff) return as('utf-16be');
   try { return as('utf-8', { fatal: true }); } catch { return as('euc-kr'); }
+}
+
+// 구글 문서의 주소 → Word 파일로 내려받는 주소. 구글 문서가 아니면 ''
+export function googleDocExport(link) {
+  const id = String(link).match(/https:\/\/docs\.google\.com\/document\/(?:u\/\d+\/)?d\/([\w-]{20,})/)?.[1];
+  return id ? `https://docs.google.com/document/d/${id}/export?format=docx` : '';
 }
 
 // 파일 → { title, text }. 지원하지 않는 형식이면 이유를 담은 오류를 낸다.

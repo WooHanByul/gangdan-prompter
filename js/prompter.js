@@ -1,14 +1,14 @@
 // 설교·강의 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp } from './core.js?v=4';
-import { splitMarks, parseCue, findCard, activeCue } from './cue.js?v=4';
-import { allocate, progress, clock, overText, plainName } from './timing.js?v=4';
-import { BULLET, pickPoints, stepList, nextStep, prevStep, keyAction } from './nav.js?v=4';
-import { headingSec } from './doc.js?v=4';
-import { pickKeys, currentNode, groupChunks } from './keys.js?v=4';
-import { TONES, tonesFor, cleanMap, findBlock } from './map.js?v=4';
-import { renderShow, CHANNEL } from './show.js?v=4';
-import { settings, saveSettings } from './settings.js?v=4';
-import { createRecognizer, voiceSupported } from './voice.js?v=4';
+import { countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp } from './core.js?v=5';
+import { splitMarks, parseCue, findCard, activeCue } from './cue.js?v=5';
+import { allocate, progress, clock, overText, plainName } from './timing.js?v=5';
+import { BULLET, pickPoints, stepList, nextStep, prevStep, keyAction } from './nav.js?v=5';
+import { headingSec } from './doc.js?v=5';
+import { pickKeys, currentNode, groupChunks } from './keys.js?v=5';
+import { TONES, tonesFor, cleanMap, findBlock, anchorOf, splitKeys } from './map.js?v=5';
+import { renderShow, CHANNEL } from './show.js?v=5';
+import { settings, saveSettings } from './settings.js?v=5';
+import { createRecognizer, voiceSupported } from './voice.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
@@ -18,7 +18,7 @@ let script = null, slides = [];
 let blocks = [], words = [], sections = [], cues = [];
 let points = [], steps = [0], index = null, visibleWords = [];
 let total = 0, pos = 0, shownY = null, velocity = 0, stageHeight = 0;
-let nodes = [], nodeAt = -1;
+let nodes = [], nodeAt = -1, editing = -1, onEdit = null;
 let playing = false, view = 'full', startedAt = null, lastClock = 0;
 let recognizer = null, voiceAt = 0, lastHeard = 0, matchedAt = 0, ignoreBefore = 0, moved = false, stale = false;
 let raf = 0, lastFrame = 0, wakeLock = null, onClose = null;
@@ -100,7 +100,7 @@ function build(doc) {
   if (custom.length) nodes = customNodes(custom);
 }
 
-// 직접 고친 도표를 지금 원고의 자리에 맞춘다
+// 직접 고친 다이어그램을 지금 원고의 자리에 맞춘다
 function customNodes(list) {
   const texts = blocks.map((b) => b.text);
   return list.map((n) => {
@@ -111,7 +111,7 @@ function customNodes(list) {
   }).sort((a, b) => a.block - b.block);
 }
 
-// 편집 창에서 쓰는 지금의 도표와 문단 목록 (발표 화면이 닫혀 있을 때만 부른다)
+// 편집 창에서 쓰는 지금의 다이어그램과 문단 목록 (발표 화면이 닫혀 있을 때만 부른다)
 export function mapDraft(doc, record) {
   script = record;
   build(doc);
@@ -124,7 +124,7 @@ export function mapDraft(doc, record) {
 }
 const targetSec = () => (script.minutes || settings.minutes) * 60;
 
-// 대지마다 요점 단어를 고르고, 왼쪽 도표의 칸을 만든다.
+// 대지마다 요점 단어를 고르고, 왼쪽 다이어그램의 칸을 만든다.
 // 대지를 넣지 않은 원고는 빈 줄로 나뉜 덩어리를 대신 쓴다.
 function buildKeys() {
   const headed = blocks.some((b) => b.heading);
@@ -176,7 +176,7 @@ function buildKeys() {
   });
 }
 
-// 왼쪽 도표: 위에서 아래로 이어지는 흐름. 지금 칸에는 요점 단어를 가지로 보인다
+// 왼쪽 다이어그램: 위에서 아래로 이어지는 흐름. 지금 칸에는 요점 단어를 가지로 보인다
 function drawMap() {
   nodeAt = nodes.length ? currentNode(nodes, pos) : -1;
   const tones = tonesFor(nodes.map((n) => ({ name: n.name, tone: n.tone ?? null })));
@@ -191,21 +191,50 @@ function drawMap() {
     name.textContent = n.name;
     go.append(num, name);
     const skipped = Boolean(sections[n.section]?.skipped);
-    go.onclick = () => {
-      if (skipped) { sections[n.section].skipped = false; applyView(); }
-      seek(n.start);
-      go.blur();
-    };
+    go.onclick = () => { go.blur(); editNode(i); };
     li.className = skipped ? 'skipped' : i < nodeAt ? 'done' : i === nodeAt ? 'now' : '';
     li.append(go);
     if (i === nodeAt && n.keys.length) {
       const branch = document.createElement('ul');
-      branch.append(...n.keys.map((k) => Object.assign(document.createElement('li'), { textContent: k })));
+      branch.append(...n.keys.map((k) => Object.assign(document.createElement('li'), { textContent: k, onclick: () => editNode(i) })));
       li.append(branch);
     }
     return li;
   }));
   $('mapList').querySelector('.now')?.scrollIntoView({ block: 'nearest' });
+}
+// 다이어그램의 칸을 누르면 그 자리에서 글을 고친다
+function editNode(i) {
+  editing = i;
+  const n = nodes[i];
+  const auto = tonesFor(nodes.map((x, k) => ({ name: x.name, tone: k === i ? null : x.tone ?? null })))[i];
+  $('nodeName').value = n.name;
+  $('nodeKeys').value = n.keys.join(', ');
+  $('nodeTone').replaceChildren(
+    new Option(`자동 (${TONES[auto]})`, ''),
+    ...TONES.map((t, k) => new Option(t, String(k))),
+  );
+  $('nodeTone').value = n.tone == null ? '' : String(n.tone);
+  for (const id of ['outline', 'card', 'settings', 'screenMenu']) $(id).hidden = true;
+  $('nodeEdit').hidden = false;
+}
+function saveNode() {
+  const n = nodes[editing];
+  if (!n) return;
+  n.name = $('nodeName').value;
+  n.keys = splitKeys($('nodeKeys').value);
+  n.tone = $('nodeTone').value === '' ? null : Number($('nodeTone').value);
+  script.map = nodes.map((x) => ({ name: x.name, keys: x.keys, tone: x.tone ?? null, anchor: anchorOf(blocks[x.block]?.text || ''), at: x.block }));
+  nodeAt = -1;
+  drawMap();
+  onEdit?.();
+}
+function goNode() {
+  const n = nodes[editing];
+  $('nodeEdit').hidden = true;
+  if (!n) return;
+  if (sections[n.section]?.skipped) { sections[n.section].skipped = false; applyView(); }
+  seek(n.start);
 }
 function followMap() {
   if (settings.map && nodes.length && currentNode(nodes, pos) !== nodeAt) drawMap();
@@ -504,8 +533,9 @@ async function keepAwake() {
 }
 
 // doc: 정리된 원고 요소, record: 원고 정보, images: 슬라이드 [{blob}]
-export function openPrompter(doc, record, images, closed) {
+export function openPrompter(doc, record, images, closed, edited) {
   script = record;
+  onEdit = edited;
   slides = images;
   onClose = closed;
   root.hidden = false;
@@ -519,7 +549,7 @@ export function openPrompter(doc, record, images, closed) {
   slideNo = 0;
   item = { kind: 'blank' };
   blanked = false;
-  for (const id of ['card', 'outline', 'settings', 'screenMenu', 'big']) $(id).hidden = true;
+  for (const id of ['nodeEdit', 'card', 'outline', 'settings', 'screenMenu', 'big']) $(id).hidden = true;
   status(view === 'full' ? '' : '요점 보기 · 화면 터치나 리모컨으로 넘깁니다');
   build(doc);
   $('pMode').value = settings.mode;
@@ -581,6 +611,11 @@ $('pMap').onclick = () => {
   if (settings.map) drawMap();
 };
 $('pOutline').onclick = () => { drawOutline(); $('outline').hidden = !$('outline').hidden; };
+$('nodeName').oninput = saveNode;
+$('nodeKeys').oninput = saveNode;
+$('nodeTone').onchange = (e) => { saveNode(); e.target.blur(); };
+$('nodeGo').onclick = goNode;
+$('nodeClose').onclick = () => { $('nodeEdit').hidden = true; document.activeElement?.blur(); };
 $('outlineClose').onclick = () => { $('outline').hidden = true; };
 $('cardClose').onclick = () => { $('card').hidden = true; };
 $('tReset').onclick = () => { startedAt = playing ? performance.now() : null; lastClock = 0; };
@@ -646,7 +681,7 @@ document.addEventListener('keydown', (e) => {
   document.activeElement?.blur();
   if (e.repeat && action !== 'next' && action !== 'prev') return;
   if (action === 'escape') {
-    const panel = ['big', 'card', 'outline', 'screenMenu', 'settings'].find((id) => !$(id).hidden);
+    const panel = ['big', 'nodeEdit', 'card', 'outline', 'screenMenu', 'settings'].find((id) => !$(id).hidden);
     if (panel) $(panel).hidden = true; else close();
   } else ({ next, prev, toggle, blank })[action]();
 });

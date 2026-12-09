@@ -1,12 +1,12 @@
-// 원고 편집 중에 여는 창: 대지·시간, 도표, 성경 본문, 슬라이드
-import * as db from './db.js?v=4';
-import { headingSec, spokenText, toElement } from './doc.js?v=4';
-import { findCard } from './cue.js?v=4';
-import { allocate, clock, plainName } from './timing.js?v=4';
-import { countChars } from './core.js?v=4';
-import { mapDraft } from './prompter.js?v=4';
-import { TONES, tonesFor, anchorOf, splitKeys } from './map.js?v=4';
-import { settings } from './settings.js?v=4';
+// 원고 편집 중에 여는 창: 대지·시간, 다이어그램, 성경 본문, 슬라이드
+import * as db from './db.js?v=5';
+import { headingSec, spokenText, toElement } from './doc.js?v=5';
+import { findCard } from './cue.js?v=5';
+import { allocate, clock, plainName } from './timing.js?v=5';
+import { countChars } from './core.js?v=5';
+import { mapDraft } from './prompter.js?v=5';
+import { TONES, tonesFor, anchorOf, splitKeys } from './map.js?v=5';
+import { settings } from './settings.js?v=5';
 
 const $ = (id) => document.getElementById(id);
 
@@ -69,7 +69,7 @@ export function initLibrary(ctx) {
   }
   $('timeBtn').onclick = () => { drawTimes(); $('timeDlg').showModal(); };
 
-  // ── 요점 도표 ──
+  // ── 요점 다이어그램 ──
   let draft = null, resetSure = false;
   function loadMap() {
     draft = mapDraft(toElement(ctx.editor.innerHTML), ctx.current());
@@ -86,7 +86,7 @@ export function initLibrary(ctx) {
     resetSure = false;
     $('mapReset').textContent = '자동으로 되돌리기';
     $('mapReset').disabled = !ctx.current().map?.length;
-    $('mapState').textContent = ctx.current().map?.length ? '직접 고친 도표를 쓰고 있습니다.' : '자동으로 만든 도표입니다. 고치면 이 내용으로 저장됩니다.';
+    $('mapState').textContent = ctx.current().map?.length ? '직접 고친 다이어그램을 쓰고 있습니다.' : '자동으로 만든 다이어그램입니다. 고치면 이 내용으로 저장됩니다.';
   }
   // 색 띠와 "자동 (…)" 글자를 지금 제목·순서에 맞춘다
   function paintMapRows() {
