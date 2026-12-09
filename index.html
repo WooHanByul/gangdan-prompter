@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="강단 프롬프터">
+<meta name="theme-color" content="#24205a">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icon-192.png?v=1">
+<link rel="apple-touch-icon" href="icon-180.png?v=1">
+<link rel="stylesheet" href="style.css?v=1">
+<title>강단 프롬프터</title>
+</head>
+<body>
+
+<div id="home">
+  <aside>
+    <div class="brand">
+      <img class="logo" src="lion-logo.jpg?v=1" alt="LION media" width="96" height="44">
+      <h1>강단 프롬프터</h1>
+    </div>
+    <div class="row">
+      <button id="newBtn" class="primary">+ 새 원고</button>
+      <button id="importBtn" title="백업(.json), 텍스트(.txt), Word(.docx), 한글(.hwpx)">불러오기</button>
+      <input id="importFile" type="file" accept=".txt,.json,.docx,.hwpx,.doc,.hwp,.pdf,text/plain,application/json" hidden>
+    </div>
+    <div id="listTools"><input id="listFind" type="search" placeholder="원고 이름 찾기" aria-label="원고 찾기"></div>
+    <ul id="list"></ul>
+    <div class="tools row">
+      <button id="backupBtn" class="grow">💾 전체 백업</button>
+      <button id="installBtn" class="grow">📲 설치 방법</button>
+    </div>
+    <section id="ads" aria-label="광고" hidden></section>
+  </aside>
+
+  <main>
+    <div class="row titlebar">
+      <input id="title" placeholder="설교·강의 제목" aria-label="제목">
+      <label class="goal">목표 <input id="minutes" type="number" inputmode="numeric" min="1" max="600" aria-label="목표 시간(분)"> 분</label>
+      <button id="startBtn" class="primary">▶ 설교·강의 화면</button>
+    </div>
+    <div class="row toolbar" id="toolbar">
+      <button data-cmd="bold" title="굵게 (요점 보기에 나옵니다)"><b>가</b></button>
+      <button data-cmd="italic" title="기울임"><i>가</i></button>
+      <span class="swatches">
+        <button data-color="#ffffff" style="--c:#ffffff" aria-label="흰색"></button>
+        <button data-color="#ffd84d" style="--c:#ffd84d" aria-label="노랑"></button>
+        <button data-color="#6ee787" style="--c:#6ee787" aria-label="초록"></button>
+        <button data-color="#6cc4ff" style="--c:#6cc4ff" aria-label="파랑"></button>
+        <button data-color="#ff7b72" style="--c:#ff7b72" aria-label="빨강"></button>
+      </span>
+      <button data-cmd="removeFormat">서식 지우기</button>
+      <button data-cmd="undo" aria-label="실행 취소">↶</button>
+      <button data-cmd="redo" aria-label="다시 실행">↷</button>
+    </div>
+    <div class="row findbar">
+      <button id="markBtn">＋ 대지</button>
+      <button id="timeBtn">⏱ 대지별 시간</button>
+      <button id="verseBtn">📖 성경 본문</button>
+      <button id="slideBtn">🖼 슬라이드</button>
+    </div>
+    <div class="row actbar">
+      <span id="stats"></span>
+      <span class="grow"></span>
+      <button id="txtBtn">말하는 글만 저장</button>
+      <button id="delBtn" class="danger">원고 삭제</button>
+    </div>
+    <div id="editor" contenteditable="true" spellcheck="false" aria-label="원고 내용"></div>
+    <p class="dim hint">[대괄호]는 나만 보는 지시, {중괄호}는 본문·슬라이드 표시입니다. <b>굵은 글</b>과 "- "로 시작하는 줄은 요점 보기에 나옵니다. <span id="saved" role="status"></span></p>
+  </main>
+</div>
+
+<div id="prompter" hidden>
+  <div id="stage">
+    <div id="content"></div>
+    <div id="guide"></div>
+  </div>
+  <div id="topbar">
+    <div id="status" role="status"></div>
+    <div id="timer">
+      <div class="t"><span>경과</span><b id="tElapsed">0:00</b></div>
+      <div class="t"><span>남은</span><b id="tLeft">0:00</b></div>
+      <div class="sec"><span id="tSection"></span><span id="tSectionEnd"></span></div>
+      <div id="tPace"></div>
+    </div>
+    <div id="preview" hidden>
+      <div id="previewShow" class="show"></div>
+      <div id="previewName"></div>
+    </div>
+  </div>
+
+  <div id="outline" class="panel" hidden>
+    <div class="row"><b>개요</b><span class="grow"></span><button id="outlineClose">닫기</button></div>
+    <ul id="outlineList"></ul>
+  </div>
+
+  <div id="card" class="panel" hidden>
+    <div class="row"><b id="cardTitle"></b><span class="grow"></span><button id="cardShow" class="primary">청중 화면에 보이기</button><button id="cardClose">닫기</button></div>
+    <div id="cardBody"></div>
+  </div>
+
+  <div id="controls">
+    <div id="screenMenu" class="row" hidden>
+      <button id="sOpen">청중 화면 창 열기</button>
+      <button id="sBig">이 화면에 크게 보이기</button>
+      <button id="sBlank">가리기</button>
+      <button id="sPrev">◀ 앞 슬라이드</button>
+      <button id="sNext">다음 슬라이드 ▶</button>
+      <label class="chk"><input type="checkbox" data-set="autoShow"> 원고 따라 자동</label>
+      <label class="chk"><input type="checkbox" data-set="preview"> 미리보기</label>
+    </div>
+    <div id="settings" hidden>
+      <label>글자 크기 <input type="range" data-set="size" min="24" max="140" step="2"></label>
+      <label>줄 간격 <input type="range" data-set="line" min="1.1" max="2.2" step="0.05"></label>
+      <label>좌우 여백 <input type="range" data-set="margin" min="0" max="30" step="1"></label>
+      <label>읽는 줄 높이 <input type="range" data-set="guide" min="10" max="70" step="1"></label>
+      <label>넘김 부드러움 <input type="range" data-set="smooth" min="0.2" max="1.5" step="0.1"></label>
+      <button id="tReset">⏱ 시간 0부터</button>
+    </div>
+    <div class="row">
+      <button id="pClose">✕ 닫기</button>
+      <button id="pPrev">⏮ 앞</button>
+      <button id="pPlay" class="primary big"></button>
+      <button id="pNext">뒤 ⏭</button>
+      <select id="pMode" aria-label="넘김 방식">
+        <option value="voice">음성 따라가기</option>
+        <option value="touch">화면 터치</option>
+        <option value="auto">일정 속도 자동</option>
+      </select>
+      <span id="speedBox" class="row"><button id="slower">속도 −</button><output id="cpm"></output><button id="faster">속도 ＋</button></span>
+      <span class="grow"></span>
+      <button id="pOutline">☰ 개요</button>
+      <button id="pView">요점만</button>
+      <button id="pScreen">📺 청중</button>
+      <button id="setBtn">⚙ 설정</button>
+    </div>
+  </div>
+
+  <div id="big" hidden><div id="bigShow" class="show"></div></div>
+</div>
+
+<dialog id="installDlg">
+  <h3>아이패드에 설치하기 (무료)</h3>
+  <ol class="steps">
+    <li><b>Safari</b>로 이 주소를 엽니다.</li>
+    <li>위쪽의 <b>공유</b> 단추(네모에 화살표)를 누릅니다.</li>
+    <li><b>홈 화면에 추가</b>를 누르면 아이콘이 생기고, 앱처럼 전체 화면으로 열립니다.</li>
+  </ol>
+  <p class="warn">홈 화면에서 연 앱은 음성 따라가기와 청중 화면 창이 동작하지 않을 수 있습니다. 그럴 때는 Safari에서 열어 쓰세요.</p>
+  <p class="dim">홈 화면 앱과 Safari는 원고 저장 공간이 따로일 수 있습니다. 옮길 때는 "전체 백업" 후 "불러오기"를 하세요.</p>
+  <div class="row"><button data-close>닫기</button></div>
+</dialog>
+
+<dialog id="markDlg">
+  <form id="markForm" class="col">
+    <h3>대지 넣기</h3>
+    <input id="markName" placeholder="예: 서론 / 첫째 대지 / 적용" aria-label="대지 이름" maxlength="60">
+    <p class="dim">커서가 있는 문단 앞에 들어갑니다. 문단 끝에 커서가 있으면 그 뒤에 들어갑니다.</p>
+    <div class="row"><button class="primary">넣기</button><button type="button" data-close>닫기</button></div>
+  </form>
+</dialog>
+
+<dialog id="timeDlg" class="wide">
+  <div class="row ahead"><h2>대지별 시간</h2><span class="grow"></span><button data-close>닫기</button></div>
+  <p class="dim">비워 둔 대지는 남은 시간을 글자 수에 맞춰 자동으로 나눕니다.</p>
+  <ul id="timeList" class="items"></ul>
+  <p id="timeSum" role="status"></p>
+</dialog>
+
+<dialog id="cardsDlg" class="wide">
+  <div class="row ahead"><h2>성경 본문</h2><span class="grow"></span><button data-close>닫기</button></div>
+  <p class="dim">본문을 붙여 넣어 두면 원고에 {제목} 표시가 들어갑니다. 찬송 가사나 인용문도 같은 방법으로 넣을 수 있습니다.</p>
+  <div class="col">
+    <input id="cardRef" placeholder="제목 (예: 요 3:16)" aria-label="본문 제목" maxlength="60">
+    <textarea id="cardText" rows="5" placeholder="본문" aria-label="본문 내용"></textarea>
+    <button id="cardSave" class="primary">저장하고 원고에 넣기</button>
+  </div>
+  <p id="cardStatus" role="status" class="warn"></p>
+  <ul id="cardList" class="items"></ul>
+</dialog>
+
+<dialog id="slidesDlg" class="wide">
+  <div class="row ahead"><h2>슬라이드</h2><span class="grow"></span><button data-close>닫기</button></div>
+  <p class="dim">PowerPoint·Keynote에서 슬라이드를 그림(PNG·JPG)으로 내보낸 뒤 한꺼번에 고르세요. 파일 이름의 숫자 순서대로 번호가 붙습니다.</p>
+  <div class="row"><button id="slideAdd" class="primary">그림 올리기</button><button id="slideClear" class="danger">모두 지우기</button><input id="slideFile" type="file" accept="image/*" multiple hidden></div>
+  <p id="slideStatus" role="status" class="warn"></p>
+  <p id="slideCount" class="dim"></p>
+  <ul id="slideList"></ul>
+</dialog>
+
+<script>
+// 화면이 반응하지 않을 때 원인이 보이도록 오류를 위에 표시한다
+(() => {
+  const show = (text) => {
+    const bar = document.createElement("div");
+    bar.textContent = `오류: ${text} (탭을 닫고 다시 열어 주세요)`;
+    bar.style.cssText = "position:fixed;left:0;right:0;top:0;z-index:99;padding:10px 14px;background:#7f1d1d;color:#fff;font-size:14px";
+    bar.onclick = () => bar.remove();
+    document.body.append(bar);
+  };
+  addEventListener("error", (e) => { if (e.target?.closest?.("#ads")) return; show(e.message || `파일을 불러오지 못함 ${e.target?.src || e.target?.href || ""}`); }, true);
+  addEventListener("unhandledrejection", (e) => show(e.reason?.message || e.reason));
+})();
+</script>
+<script type="module" src="js/main.js?v=1"></script>
+</body>
+</html>
