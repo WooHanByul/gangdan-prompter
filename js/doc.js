@@ -1,6 +1,6 @@
 // 원고 HTML 다루기: 안전한 태그만 남기고, 대지(H2)와 문단(DIV)의 평평한 목록으로 만든다
-import { splitMarks } from './cue.js?v=3';
-import { parseMinutes } from './timing.js?v=3';
+import { splitMarks } from './cue.js?v=4';
+import { parseMinutes } from './timing.js?v=4';
 
 const INLINE = new Set(['B', 'STRONG', 'I', 'EM', 'SPAN', 'FONT']);
 const BLOCK = new Set(['DIV', 'P', 'H1', 'H2', 'H3', 'LI', 'UL', 'OL', 'TABLE', 'TR', 'BLOCKQUOTE']);

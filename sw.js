@@ -9,7 +9,8 @@ const FILES = [
 ];
 
 self.addEventListener('install', (e) => {
-  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+  // 브라우저에 남은 옛 파일(10분)을 담지 않도록 서버에서 새로 받는다
+  e.waitUntil(caches.open(CACHE).then((c) => c.addAll(FILES.map((f) => new Request(f, { cache: 'reload' })))).then(() => self.skipWaiting()));
 });
 
 self.addEventListener('activate', (e) => {
@@ -32,7 +33,7 @@ self.addEventListener('fetch', (e) => {
     return;
   }
   // 첫 화면과 광고 목록은 인터넷이 되면 새것을, 안 되면 저장된 것을 쓴다
-  e.respondWith(fetch(req, { cache: 'no-cache' }).then((res) => {
+  e.respondWith(fetch(req.url, { cache: 'no-store' }).then((res) => {
     if (res.ok) { const copy = res.clone(); caches.open(CACHE).then((c) => c.put(req, copy)); }
     return res;
   }).catch(() => caches.match(req, { ignoreSearch: true }).then((hit) => hit || (req.mode === 'navigate' ? caches.match('index.html') : Response.error()))));

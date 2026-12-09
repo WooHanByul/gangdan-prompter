@@ -1,12 +1,12 @@
 // 원고 편집 중에 여는 창: 대지·시간, 도표, 성경 본문, 슬라이드
-import * as db from './db.js?v=3';
-import { headingSec, spokenText, toElement } from './doc.js?v=3';
-import { findCard } from './cue.js?v=3';
-import { allocate, clock, plainName } from './timing.js?v=3';
-import { countChars } from './core.js?v=3';
-import { mapDraft } from './prompter.js?v=3';
-import { TONES, tonesFor, anchorOf, splitKeys } from './map.js?v=3';
-import { settings } from './settings.js?v=3';
+import * as db from './db.js?v=4';
+import { headingSec, spokenText, toElement } from './doc.js?v=4';
+import { findCard } from './cue.js?v=4';
+import { allocate, clock, plainName } from './timing.js?v=4';
+import { countChars } from './core.js?v=4';
+import { mapDraft } from './prompter.js?v=4';
+import { TONES, tonesFor, anchorOf, splitKeys } from './map.js?v=4';
+import { settings } from './settings.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 

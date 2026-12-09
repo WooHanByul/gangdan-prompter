@@ -1,13 +1,13 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=3';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=3';
-import { countChars, formatTime } from './core.js?v=3';
-import { fileText } from './filetext.js?v=3';
-import { settings, saveSettings } from './settings.js?v=3';
-import { openPrompter } from './prompter.js?v=3';
-import { initLibrary } from './library.js?v=3';
-import { initAds } from './ads.js?v=3';
-import { cleanMap } from './map.js?v=3';
+import * as db from './db.js?v=4';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=4';
+import { countChars, formatTime } from './core.js?v=4';
+import { fileText } from './filetext.js?v=4';
+import { settings, saveSettings } from './settings.js?v=4';
+import { openPrompter } from './prompter.js?v=4';
+import { initLibrary } from './library.js?v=4';
+import { initAds } from './ads.js?v=4';
+import { cleanMap } from './map.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -265,5 +265,5 @@ initLibrary({ current: () => current, editor, insert, changed });
   }
   navigator.storage?.persist?.().catch(() => {});
   saveSettings();
-  navigator.serviceWorker?.register('sw.js?v=3').catch(() => {});
+  navigator.serviceWorker?.register('sw.js?v=4').catch(() => {});
 })();

@@ -1,7 +1,7 @@
 // 파일에서 글자만 꺼낸다. .docx·.hwpx는 압축 묶음(zip) 안의 XML이고, .hwp·.doc는 ole.js가 읽는다.
 // 프로그램을 따로 넣지 않고, 브라우저에 들어 있는 압축 해제 기능(DecompressionStream)을 쓴다.
 
-import { isOle, hwpLines, docLines } from './ole.js?v=3';
+import { isOle, hwpLines, docLines } from './ole.js?v=4';
 
 const u16 = (b, i) => b[i] | (b[i + 1] << 8);
 const u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;

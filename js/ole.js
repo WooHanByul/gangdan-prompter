@@ -1,7 +1,7 @@
 // 한글(.hwp)과 옛 Word(.doc) 파일에서 글자만 꺼낸다.
 // 두 형식 모두 "파일 안의 폴더" 구조(OLE 복합 문서)이며, 그 안의 흐름(stream)을 읽는다.
 
-import { inflateRaw } from './inflate.js?v=3';
+import { inflateRaw } from './inflate.js?v=4';
 
 const u16 = (b, i) => b[i] | (b[i + 1] << 8);
 const u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;

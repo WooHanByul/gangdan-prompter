@@ -1,14 +1,14 @@
 // 설교·강의 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp } from './core.js?v=3';
-import { splitMarks, parseCue, findCard, activeCue } from './cue.js?v=3';
-import { allocate, progress, clock, overText, plainName } from './timing.js?v=3';
-import { BULLET, pickPoints, stepList, nextStep, prevStep, keyAction } from './nav.js?v=3';
-import { headingSec } from './doc.js?v=3';
-import { pickKeys, currentNode, groupChunks } from './keys.js?v=3';
-import { TONES, tonesFor, cleanMap, findBlock } from './map.js?v=3';
-import { renderShow, CHANNEL } from './show.js?v=3';
-import { settings, saveSettings } from './settings.js?v=3';
-import { createRecognizer, voiceSupported } from './voice.js?v=3';
+import { countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp } from './core.js?v=4';
+import { splitMarks, parseCue, findCard, activeCue } from './cue.js?v=4';
+import { allocate, progress, clock, overText, plainName } from './timing.js?v=4';
+import { BULLET, pickPoints, stepList, nextStep, prevStep, keyAction } from './nav.js?v=4';
+import { headingSec } from './doc.js?v=4';
+import { pickKeys, currentNode, groupChunks } from './keys.js?v=4';
+import { TONES, tonesFor, cleanMap, findBlock } from './map.js?v=4';
+import { renderShow, CHANNEL } from './show.js?v=4';
+import { settings, saveSettings } from './settings.js?v=4';
+import { createRecognizer, voiceSupported } from './voice.js?v=4';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
