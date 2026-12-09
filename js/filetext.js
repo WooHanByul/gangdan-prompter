@@ -1,5 +1,7 @@
-// Word(.docx)·한글(.hwpx) 파일에서 글자만 꺼낸다. 두 형식 모두 압축 묶음(zip) 안의 XML이다.
+// 파일에서 글자만 꺼낸다. .docx·.hwpx는 압축 묶음(zip) 안의 XML이고, .hwp·.doc는 ole.js가 읽는다.
 // 프로그램을 따로 넣지 않고, 브라우저에 들어 있는 압축 해제 기능(DecompressionStream)을 쓴다.
+
+import { isOle, hwpLines, docLines } from './ole.js?v=2';
 
 const u16 = (b, i) => b[i] | (b[i + 1] << 8);
 const u32 = (b, i) => (b[i] | (b[i + 1] << 8) | (b[i + 2] << 16) | (b[i + 3] << 24)) >>> 0;
@@ -84,22 +86,37 @@ export function hwpxText(xml) {
   return tidy(paragraphs);
 }
 
+// 텍스트 파일: 요즘 방식(UTF-8)이 아니면 윈도우의 옛 한글 방식(EUC-KR)으로 읽는다
+export function decodeText(bytes) {
+  const as = (name, options) => new TextDecoder(name, options).decode(bytes);
+  if (bytes[0] === 0xff && bytes[1] === 0xfe) return as('utf-16le');
+  if (bytes[0] === 0xfe && bytes[1] === 0xff) return as('utf-16be');
+  try { return as('utf-8', { fatal: true }); } catch { return as('euc-kr'); }
+}
+
 // 파일 → { title, text }. 지원하지 않는 형식이면 이유를 담은 오류를 낸다.
 export async function fileText(file) {
   const name = file.name || '';
   const ext = (name.match(/\.([^.]+)$/)?.[1] || '').toLowerCase();
   const title = name.replace(/\.[^.]+$/, '') || '불러온 글';
-  if (ext === 'txt') return { title, text: await file.text() };
-  if (ext === 'doc') throw new Error('옛 Word 파일(.doc)은 읽지 못합니다. Word에서 .docx로 저장해 주세요.');
-  if (ext === 'hwp') throw new Error('한글 옛 형식(.hwp)은 읽지 못합니다. 한글에서 "다른 이름으로 저장"에서 .hwpx 또는 텍스트로 저장해 주세요.');
-  if (ext === 'pdf') throw new Error('PDF는 아직 읽지 못합니다. 글을 복사해 붙여 넣어 주세요.');
-  if (ext !== 'docx' && ext !== 'hwpx') throw new Error('Word(.docx)와 한글(.hwpx), 텍스트(.txt) 파일만 읽을 수 있습니다.');
-  if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 파일 압축을 풀 수 없습니다. 글을 복사해 붙여 넣어 주세요.');
   const bytes = new Uint8Array(await file.arrayBuffer());
+  const done = (text) => {
+    if (!text.trim()) throw new Error('문서에서 읽을 글이 없습니다.');
+    return { title, text };
+  };
+  if (ext === 'txt' || ext === 'md') return done(decodeText(bytes));
+  if (ext === 'pdf') throw new Error('PDF는 아직 읽지 못합니다. 글을 복사해 붙여 넣어 주세요.');
+  if (!['doc', 'docx', 'hwp', 'hwpx'].includes(ext)) throw new Error('Word(.docx·.doc), 한글(.hwp·.hwpx), 텍스트(.txt) 파일만 읽을 수 있습니다.');
+  if (new TextDecoder().decode(bytes.subarray(0, 23)).startsWith('HWP Document File V3')) {
+    throw new Error('아주 옛 한글 형식(3.0)은 읽지 못합니다. 한글에서 열어 "다른 이름으로 저장"에서 .hwp 또는 .hwpx로 저장해 주세요.');
+  }
+  // 확장자와 실제 형식이 다를 수 있어 파일 앞부분으로 가른다
+  if (isOle(bytes)) return done(tidy(ext === 'hwp' || ext === 'hwpx' ? hwpLines(bytes) : docLines(bytes)));
+  if (typeof DecompressionStream === 'undefined') throw new Error('이 브라우저는 파일 압축을 풀 수 없습니다. 글을 복사해 붙여 넣어 주세요.');
   let entries;
   try { entries = zipEntries(bytes); } catch { throw new Error('파일을 읽지 못했습니다. 암호가 걸렸거나 손상된 파일일 수 있습니다.'); }
   let text;
-  if (ext === 'docx') {
+  if (ext === 'docx' || ext === 'doc') {
     const doc = entries.find((e) => e.name === 'word/document.xml');
     if (!doc) throw new Error('Word 문서 안에서 본문을 찾지 못했습니다.');
     text = docxText(await zipRead(bytes, doc));
@@ -112,6 +129,5 @@ export async function fileText(file) {
     for (const s of sections) parts.push(hwpxText(await zipRead(bytes, s)));
     text = parts.filter(Boolean).join('\n');
   }
-  if (!text.trim()) throw new Error('문서에서 읽을 글이 없습니다.');
-  return { title, text };
+  return done(text);
 }

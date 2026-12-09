@@ -2,7 +2,7 @@
 // 파일 주소마다 ?v=번호가 붙어 있어, 번호가 바뀌면 새 저장소를 만들고 옛 것은 지운다.
 const V = new URL(self.location.href).searchParams.get('v') || '0';
 const CACHE = `gangdan-${V}`;
-const MODULES = ['ads', 'audience', 'core', 'cue', 'db', 'doc', 'filetext', 'library', 'main', 'nav', 'prompter', 'settings', 'show', 'timing', 'voice'];
+const MODULES = ['ads', 'audience', 'core', 'cue', 'db', 'doc', 'filetext', 'inflate', 'keys', 'library', 'main', 'map', 'nav', 'ole', 'prompter', 'settings', 'show', 'timing', 'voice'];
 const FILES = [
   './', 'index.html', 'audience.html', 'ads.json', 'manifest.webmanifest', `style.css?v=${V}`, `lion-logo.jpg?v=${V}`, `icon-180.png?v=${V}`, `icon-192.png?v=${V}`,
   ...MODULES.map((n) => `js/${n}.js?v=${V}`),

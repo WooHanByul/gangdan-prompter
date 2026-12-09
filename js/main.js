@@ -1,12 +1,13 @@
 // 원고 목록과 편집 화면
-import * as db from './db.js?v=1';
-import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=1';
-import { countChars, formatTime } from './core.js?v=1';
-import { fileText } from './filetext.js?v=1';
-import { settings, saveSettings } from './settings.js?v=1';
-import { openPrompter } from './prompter.js?v=1';
-import { initLibrary } from './library.js?v=1';
-import { initAds } from './ads.js?v=1';
+import * as db from './db.js?v=2';
+import { sanitize, toElement, spokenText, textToHtml } from './doc.js?v=2';
+import { countChars, formatTime } from './core.js?v=2';
+import { fileText } from './filetext.js?v=2';
+import { settings, saveSettings } from './settings.js?v=2';
+import { openPrompter } from './prompter.js?v=2';
+import { initLibrary } from './library.js?v=2';
+import { initAds } from './ads.js?v=2';
+import { cleanMap } from './map.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const editor = $('editor');
@@ -205,6 +206,7 @@ $('importFile').onchange = async (e) => {
           html: sanitize(String(s.html || '')),
           cards: (s.cards || []).map((c) => ({ title: String(c.title), body: String(c.body) })),
           minutes: Number(s.minutes) || settings.minutes,
+          map: cleanMap(s.map),
         });
         const images = (s.slides || []).filter((f) => String(f.data).startsWith('data:image/'));
         if (images.length) {
@@ -263,5 +265,5 @@ initLibrary({ current: () => current, editor, insert, changed });
   }
   navigator.storage?.persist?.().catch(() => {});
   saveSettings();
-  navigator.serviceWorker?.register('sw.js?v=1').catch(() => {});
+  navigator.serviceWorker?.register('sw.js?v=2').catch(() => {});
 })();

@@ -1,4 +1,4 @@
-const DEFAULTS = { mode: 'voice', cpm: 280, size: 52, line: 1.5, margin: 6, guide: 28, smooth: 0.5, minutes: 30, autoShow: true, preview: true };
+const DEFAULTS = { mode: 'voice', cpm: 280, size: 52, line: 1.5, margin: 6, guide: 28, smooth: 0.5, minutes: 30, autoShow: true, preview: true, view: 'full', map: true };
 
 function load() {
   try { return { ...DEFAULTS, ...JSON.parse(localStorage.getItem('gangdan-settings') || '{}') }; }

@@ -1,10 +1,12 @@
-// 원고 편집 중에 여는 창: 대지·시간, 성경 본문, 슬라이드
-import * as db from './db.js?v=1';
-import { headingSec, spokenText } from './doc.js?v=1';
-import { findCard } from './cue.js?v=1';
-import { allocate, clock, plainName } from './timing.js?v=1';
-import { countChars } from './core.js?v=1';
-import { settings } from './settings.js?v=1';
+// 원고 편집 중에 여는 창: 대지·시간, 도표, 성경 본문, 슬라이드
+import * as db from './db.js?v=2';
+import { headingSec, spokenText, toElement } from './doc.js?v=2';
+import { findCard } from './cue.js?v=2';
+import { allocate, clock, plainName } from './timing.js?v=2';
+import { countChars } from './core.js?v=2';
+import { mapDraft } from './prompter.js?v=2';
+import { TONES, autoTone, anchorOf, splitKeys } from './map.js?v=2';
+import { settings } from './settings.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 
@@ -66,6 +68,83 @@ export function initLibrary(ctx) {
     sumText();
   }
   $('timeBtn').onclick = () => { drawTimes(); $('timeDlg').showModal(); };
+
+  // ── 요점 도표 ──
+  let draft = null, resetSure = false;
+  function loadMap() {
+    draft = mapDraft(toElement(ctx.editor.innerHTML), ctx.current());
+    drawMapRows();
+  }
+  function saveMap() {
+    ctx.current().map = draft.nodes.map((n) => ({
+      name: n.name, keys: n.keys, tone: n.tone, anchor: anchorOf(draft.texts[n.block] || ''), at: n.block,
+    }));
+    ctx.changed();
+    mapState();
+  }
+  function mapState() {
+    resetSure = false;
+    $('mapReset').textContent = '자동으로 되돌리기';
+    $('mapReset').disabled = !ctx.current().map?.length;
+    $('mapState').textContent = ctx.current().map?.length ? '직접 고친 도표를 쓰고 있습니다.' : '자동으로 만든 도표입니다. 고치면 이 내용으로 저장됩니다.';
+  }
+  function drawMapRows() {
+    const make = (tag, props) => Object.assign(document.createElement(tag), props);
+    $('mapRows').replaceChildren(...draft.nodes.map((n, i) => {
+      const li = make('li', {});
+      const paint = () => { li.dataset.tone = n.tone ?? autoTone(i, draft.nodes.length); };
+      paint();
+      const tone = make('select', { ariaLabel: '색' });
+      tone.append(
+        make('option', { value: '', textContent: `자동 (${TONES[autoTone(i, draft.nodes.length)]})` }),
+        ...TONES.map((t, k) => make('option', { value: String(k), textContent: t })),
+      );
+      tone.value = n.tone === null ? '' : String(n.tone);
+      tone.onchange = () => { n.tone = tone.value === '' ? null : Number(tone.value); paint(); saveMap(); };
+      const name = make('input', { className: 'grow', value: n.name, maxLength: 60, placeholder: '칸 제목', ariaLabel: '칸 제목' });
+      name.oninput = () => { n.name = name.value; saveMap(); };
+      const del = make('button', { className: 'danger', textContent: '삭제', disabled: draft.nodes.length < 2 });
+      del.onclick = () => { draft.nodes.splice(i, 1); saveMap(); drawMapRows(); };
+      const keys = make('input', { className: 'full', value: n.keys.join(', '), placeholder: '핵심 낱말 (쉼표로 구분)', ariaLabel: '핵심 낱말' });
+      keys.oninput = () => { n.keys = splitKeys(keys.value); saveMap(); };
+      const from = make('select', { className: 'grow', ariaLabel: '시작 문단' });
+      from.append(...draft.paragraphs.map((p) => make('option', {
+        value: String(p.i), textContent: `${p.heading ? '[대지] ' : ''}${p.text.slice(0, 34)}`,
+      })));
+      from.value = String(n.block);
+      from.onchange = () => {
+        n.block = Number(from.value);
+        draft.nodes.sort((a, b) => a.block - b.block);
+        saveMap();
+        drawMapRows();
+      };
+      const where = make('label', { className: 'chk full' });
+      where.append('시작 문단', from);
+      li.append(tone, name, del, keys, where);
+      return li;
+    }));
+  }
+  $('mapBtn').onclick = () => {
+    loadMap();
+    mapState();
+    $('mapDlg').showModal();
+  };
+  $('mapAdd').onclick = () => {
+    if (!draft.paragraphs.length) return;
+    const last = draft.nodes.at(-1)?.block ?? -1;
+    const block = (draft.paragraphs.find((p) => p.i > last) || draft.paragraphs.at(-1)).i;
+    draft.nodes.push({ name: '새 칸', keys: [], tone: null, block });
+    saveMap();
+    drawMapRows();
+    $('mapRows').lastElementChild.scrollIntoView({ block: 'nearest' });
+  };
+  $('mapReset').onclick = () => {
+    if (!resetSure) { resetSure = true; $('mapReset').textContent = '한 번 더 누르면 고친 내용을 지웁니다'; return; }
+    delete ctx.current().map;
+    ctx.changed();
+    loadMap();
+    mapState();
+  };
 
   // ── 성경 본문 ──
   let editing = null;

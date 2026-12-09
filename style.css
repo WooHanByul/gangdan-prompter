@@ -78,6 +78,33 @@ main { background:#0f1621; flex:1; min-width:0; display:flex; flex-direction:col
 #content .mk { font-size:.55em; }
 #content .dir { color:#8b93a1; font-size:.65em; }
 #content .cue { font-size:.6em; vertical-align:middle; background:#33307a; border-color:#6f6ad0; padding:.15em .6em; margin:0 .15em; }
+#content.words { font-weight:800; }
+#content.words > div { margin-bottom:.5em; }
+#content.words .w { color:#ffd84d; }
+#content.words .dir { display:none; }
+/* 왼쪽 요점 도표 */
+#map { display:none; position:absolute; left:0; top:calc(77px + env(safe-area-inset-top)); bottom:68px; width:270px; z-index:1; overflow:auto; padding:12px; background:#10131a; border-right:1px solid var(--line); }
+#prompter.withmap #map { display:block; }
+#prompter.withmap #stage { left:270px; }
+#mapList { list-style:none; margin:0; padding:0; }
+#mapList > li { position:relative; padding-bottom:20px; }
+#mapList > li:not(:last-child)::after { content:"▼"; position:absolute; bottom:3px; left:50%; transform:translateX(-50%); font-size:11px; color:#5b6478; }
+/* 기·승·전·결의 색 */
+[data-tone="0"] { --tone:#3b82f6; }
+[data-tone="1"] { --tone:#16a36a; }
+[data-tone="2"] { --tone:#dd8410; }
+[data-tone="3"] { --tone:#d6456b; }
+#mapList button { display:flex; align-items:center; gap:8px; width:100%; text-align:left; font-size:17px; font-weight:700; line-height:1.35; word-break:keep-all; background:color-mix(in srgb, var(--tone) 26%, #10131a); border:2px solid var(--tone); border-radius:12px; padding:9px 10px; }
+#mapList i { flex:none; width:26px; height:26px; border-radius:50%; background:var(--tone); color:#fff; font-style:normal; font-size:13px; line-height:26px; text-align:center; }
+#mapList li.now > button { background:var(--tone); border-color:#fff; box-shadow:0 0 0 3px color-mix(in srgb, var(--tone) 55%, transparent); }
+#mapList li.now > button i { background:#fff; color:#14161a; }
+#mapList li.done > button { opacity:.45; }
+#mapList li.skipped > button { opacity:.35; text-decoration:line-through; }
+#mapList ul { margin:0 0 0 12px; padding:2px 0 0; }
+#mapList ul li { position:relative; margin-top:6px; margin-left:16px; padding:4px 10px; border:1px solid var(--tone); border-radius:8px; background:color-mix(in srgb, var(--tone) 16%, #10131a); color:color-mix(in srgb, var(--tone) 35%, #fff); font-size:16px; font-weight:700; word-break:keep-all; }
+#mapList ul li::before { content:""; position:absolute; left:-17px; top:-8px; width:14px; height:calc(50% + 8px); border-left:2px solid var(--tone); border-bottom:2px solid var(--tone); }
+#pMap[aria-pressed=true] { border-color:var(--accent); background:#24304a; }
+@media (max-width:760px) { #prompter.withmap #map { display:none; } #prompter.withmap #stage { left:0; } }
 #guide { position:absolute; left:0; right:0; height:0; border-top:2px solid rgba(59,130,246,.6); pointer-events:none; }
 #guide::before, #guide::after { content:""; position:absolute; top:-11px; border:10px solid transparent; }
 #guide::before { left:0; border-left-color:var(--accent); }
@@ -156,3 +183,8 @@ dialog p { margin:8px 0; }
 #slideList { display:grid; grid-template-columns:repeat(auto-fill,minmax(170px,1fr)); gap:10px; }
 #slideList li { display:flex; flex-direction:column; gap:6px; }
 #slideList img { width:100%; aspect-ratio:16/9; object-fit:contain; background:#000; border-radius:6px; }
+#mapRows li { border-left:8px solid var(--tone); }
+#mapRows input.grow, #mapRows select.grow { flex:1; min-width:160px; }
+#mapRows .full { flex:1 0 100%; min-width:0; }
+#mapRows label.full select { min-width:0; }
+button:disabled { opacity:.4; cursor:default; }

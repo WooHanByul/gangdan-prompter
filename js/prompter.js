@@ -1,12 +1,14 @@
 // 설교·강의 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp } from './core.js?v=1';
-import { splitMarks, parseCue, findCard, activeCue } from './cue.js?v=1';
-import { allocate, progress, clock, overText, plainName } from './timing.js?v=1';
-import { pickPoints, stepList, nextStep, prevStep, keyAction } from './nav.js?v=1';
-import { headingSec } from './doc.js?v=1';
-import { renderShow, CHANNEL } from './show.js?v=1';
-import { settings, saveSettings } from './settings.js?v=1';
-import { createRecognizer, voiceSupported } from './voice.js?v=1';
+import { countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp } from './core.js?v=2';
+import { splitMarks, parseCue, findCard, activeCue } from './cue.js?v=2';
+import { allocate, progress, clock, overText, plainName } from './timing.js?v=2';
+import { BULLET, pickPoints, stepList, nextStep, prevStep, keyAction } from './nav.js?v=2';
+import { headingSec } from './doc.js?v=2';
+import { pickKeys, currentNode, groupChunks } from './keys.js?v=2';
+import { TONES, autoTone, cleanMap, findBlock } from './map.js?v=2';
+import { renderShow, CHANNEL } from './show.js?v=2';
+import { settings, saveSettings } from './settings.js?v=2';
+import { createRecognizer, voiceSupported } from './voice.js?v=2';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
@@ -16,7 +18,8 @@ let script = null, slides = [];
 let blocks = [], words = [], sections = [], cues = [];
 let points = [], steps = [0], index = null, visibleWords = [];
 let total = 0, pos = 0, shownY = null, velocity = 0, stageHeight = 0;
-let playing = false, outline = false, startedAt = null, lastClock = 0;
+let nodes = [], nodeAt = -1;
+let playing = false, view = 'full', startedAt = null, lastClock = 0;
 let recognizer = null, voiceAt = 0, lastHeard = 0, matchedAt = 0, ignoreBefore = 0, moved = false, stale = false;
 let raf = 0, lastFrame = 0, wakeLock = null, onClose = null;
 let cueAt = -1, slideNo = 0;
@@ -24,7 +27,7 @@ let item = { kind: 'blank' }, blanked = false;
 const channel = typeof BroadcastChannel === 'function' ? new BroadcastChannel(CHANNEL) : null;
 
 // 요점 보기에서는 말과 화면 글이 다르므로 손·리모컨으로 넘긴다
-const mode = () => (outline ? 'touch' : settings.mode);
+const mode = () => (view === 'full' ? settings.mode : 'touch');
 const status = (text) => { $('status').textContent = text; };
 function setText(id, text) { if ($(id).textContent !== text) $(id).textContent = text; }
 
@@ -77,7 +80,7 @@ function build(doc) {
           span.className = 'w';
           span.textContent = piece;
           if (bold) block.bold = true;
-          words.push({ text: piece, c: total, el: span, block: blocks.length });
+          words.push({ text: piece, c: total, el: span, block: blocks.length, bold });
           total += countChars(piece);
           frag.append(span);
         }
@@ -92,25 +95,147 @@ function build(doc) {
   const budgets = allocate(sections, targetSec(), settings.cpm);
   sections.forEach((s, i) => { s.budget = budgets[i]; });
   content.replaceChildren(...doc.childNodes);
+  buildKeys();
+  const custom = cleanMap(script.map);
+  if (custom.length) nodes = customNodes(custom);
+}
+
+// 직접 고친 도표를 지금 원고의 자리에 맞춘다
+function customNodes(list) {
+  const texts = blocks.map((b) => b.text);
+  return list.map((n) => {
+    const block = findBlock(texts, n);
+    const b = blocks[block];
+    const start = b?.heading ? sections[b.section].start : words[b?.from]?.c ?? total;
+    return { name: n.name, keys: n.keys, tone: n.tone, block, start, section: Math.max(0, b?.section ?? 0) };
+  }).sort((a, b) => a.block - b.block);
+}
+
+// 편집 창에서 쓰는 지금의 도표와 문단 목록 (발표 화면이 닫혀 있을 때만 부른다)
+export function mapDraft(doc, record) {
+  script = record;
+  build(doc);
+  const copy = (n) => ({ name: n.name, keys: [...n.keys], tone: n.tone ?? null, block: n.block });
+  return {
+    nodes: nodes.map(copy),
+    paragraphs: blocks.map((b, i) => ({ i, text: b.text.trim(), heading: b.heading })).filter((p) => p.text),
+    texts: blocks.map((b) => b.text),
+  };
 }
 const targetSec = () => (script.minutes || settings.minutes) * 60;
 
+// 대지마다 요점 단어를 고르고, 왼쪽 도표의 칸을 만든다.
+// 대지를 넣지 않은 원고는 빈 줄로 나뉜 덩어리를 대신 쓴다.
+function buildKeys() {
+  const headed = blocks.some((b) => b.heading);
+  const spoken = blocks.filter((b) => b.to > b.from);
+  let chunk = 0, gap = false, gaps = false;
+  for (const b of blocks) {
+    if (b.to === b.from) { gap = true; continue; }
+    if (gap && b !== spoken[0]) { chunk++; gaps = true; }
+    gap = false;
+    b.chunk = chunk;
+  }
+  if (!gaps) spoken.forEach((b, i) => { b.chunk = i; });
+  for (const b of blocks) b.unit = headed ? b.section : b.chunk;
+
+  const points = pickPoints(blocks.map((b) => ({ ...b, section: b.unit })));
+  blocks.forEach((b, i) => { b.point = points[i]; });
+  words.forEach((w) => { w.key = ''; });
+  const keysOf = (list, max) => pickKeys(list.map((w) => ({
+    text: w.text, bold: w.bold, block: w.block, point: !headed || blocks[w.block].point,
+  })), max);
+  const units = new Map();
+  for (const w of words) {
+    const u = blocks[w.block].unit;
+    if (!units.has(u)) units.set(u, []);
+    units.get(u).push(w);
+  }
+  const unitKeys = new Map([...units].map(([u, mine]) => [u, keysOf(mine).map((k) => { mine[k.i].key = k.label; return k.label; })]));
+
+  if (headed) {
+    nodes = sections.map((s, i) => ({
+      name: s.name, start: s.start, section: i, keys: unitKeys.get(i) || [],
+      block: Math.max(0, blocks.findIndex((b) => b.section === i)),
+    }));
+    return;
+  }
+  // 굵게 한 줄이나 글머리표 줄이 몇 개 있으면 그것이 칸이고, 아니면 분량으로 묶는다
+  const marked = spoken.filter((b) => b.bold || BULLET.test(b.text));
+  let parts;
+  if (marked.length > 1 && marked.length <= 12) parts = marked.map((b) => words.slice(b.from, b.to));
+  else {
+    const chunks = [...units.values()];
+    const group = groupChunks(chunks.map((c) => c.reduce((n, w) => n + w.text.length, 0)), 8);
+    parts = [];
+    chunks.forEach((c, i) => { (parts[group[i]] ||= []).push(...c); });
+  }
+  nodes = parts.filter(Boolean).map((mine) => {
+    const keys = keysOf(mine, 3).slice(0, 3).map((k) => k.label);
+    return { name: keys.join(' · ') || mine.slice(0, 3).map((w) => w.text).join(' '), start: mine[0].c, section: blocks[mine[0].block].section, keys: [], block: mine[0].block };
+  });
+}
+
+// 왼쪽 도표: 위에서 아래로 이어지는 흐름. 지금 칸에는 요점 단어를 가지로 보인다
+function drawMap() {
+  nodeAt = nodes.length ? currentNode(nodes, pos) : -1;
+  $('mapList').replaceChildren(...nodes.map((n, i) => {
+    const li = document.createElement('li');
+    const go = document.createElement('button');
+    const num = document.createElement('i');
+    const tone = n.tone ?? autoTone(i, nodes.length);
+    li.dataset.tone = tone;
+    num.textContent = TONES[tone];
+    const name = document.createElement('span');
+    name.textContent = n.name;
+    go.append(num, name);
+    const skipped = Boolean(sections[n.section]?.skipped);
+    go.onclick = () => {
+      if (skipped) { sections[n.section].skipped = false; applyView(); }
+      seek(n.start);
+      go.blur();
+    };
+    li.className = skipped ? 'skipped' : i < nodeAt ? 'done' : i === nodeAt ? 'now' : '';
+    li.append(go);
+    if (i === nodeAt && n.keys.length) {
+      const branch = document.createElement('ul');
+      branch.append(...n.keys.map((k) => Object.assign(document.createElement('li'), { textContent: k })));
+      li.append(branch);
+    }
+    return li;
+  }));
+  $('mapList').querySelector('.now')?.scrollIntoView({ block: 'nearest' });
+}
+function followMap() {
+  if (settings.map && nodes.length && currentNode(nodes, pos) !== nodeAt) drawMap();
+}
+
 // 요점 보기·생략에 따라 보일 문단을 정한다
 function applyView() {
-  const shown = outline ? pickPoints(blocks) : blocks.map(() => true);
+  const only = view === 'words';
+  const shown = view === 'points' ? blocks.map((b) => b.heading || b.point)
+    : only ? blocks.map((b) => b.heading || b.cue || words.slice(b.from, b.to).some((w) => w.key))
+    : blocks.map(() => true);
+  content.classList.toggle('words', only);
+  for (const w of words) {
+    w.el.textContent = only && w.key ? w.key : w.text;
+    w.el.hidden = only && !w.key;
+  }
   blocks.forEach((b, i) => {
     b.hidden = !shown[i] || Boolean(sections[b.section]?.skipped);
     b.el.hidden = b.hidden;
   });
-  visibleWords = words.filter((w) => !blocks[w.block].hidden);
+  visibleWords = words.filter((w) => !blocks[w.block].hidden && !w.el.hidden);
   index = buildIndex(visibleWords);
   measure();
+  nodeAt = -1;
   // 안 보이는 곳에 있었다면 다음에 보이는 글로 옮긴다
   if (visibleWords.length && pos < total) {
     const here = visibleWords.find((w) => w.c + countChars(w.text) > pos);
     if (here && here.c > pos) pos = here.c;
   }
   shownY = null;
+  if (settings.map) drawMap();
 }
 
 // 화면의 줄마다 (글자 위치, 세로 위치)를 기록하고 넘김 단위를 만든다
@@ -130,6 +255,8 @@ function measure() {
 }
 
 function layout() {
+  root.classList.toggle('withmap', settings.map);
+  $('pMap').setAttribute('aria-pressed', settings.map);
   content.style.fontSize = `${settings.size}px`;
   content.style.lineHeight = settings.line;
   content.style.padding = `0 ${settings.margin}%`;
@@ -281,6 +408,7 @@ function frame(now) {
     status('🎙 대기 중 · 말해도 안 따라오면 화면을 한 번 누르세요');
   }
   followCue();
+  followMap();
   updateClock(now);
   render(dt);
   raf = requestAnimationFrame(frame);
@@ -318,7 +446,7 @@ function setButtons() {
   $('pPlay').textContent = m === 'touch' ? '다음 ▶' : playing ? '⏸ 일시정지' : m === 'voice' ? '🎙 시작' : '▶ 시작';
   $('speedBox').hidden = m !== 'auto';
   setText('cpm', `분당 ${settings.cpm}자`);
-  $('pView').textContent = outline ? '전체 원고' : '요점만';
+  $('pView').value = view;
   root.classList.toggle('playing', playing);
 }
 
@@ -381,7 +509,7 @@ export function openPrompter(doc, record, images, closed) {
   onClose = closed;
   root.hidden = false;
   $('home').inert = true;
-  outline = false;
+  view = settings.view;
   playing = false;
   startedAt = null;
   lastClock = 0;
@@ -391,7 +519,7 @@ export function openPrompter(doc, record, images, closed) {
   item = { kind: 'blank' };
   blanked = false;
   for (const id of ['card', 'outline', 'settings', 'screenMenu', 'big']) $(id).hidden = true;
-  status('');
+  status(view === 'full' ? '' : '요점 보기 · 화면 터치나 리모컨으로 넘깁니다');
   build(doc);
   $('pMode').value = settings.mode;
   layout();
@@ -428,18 +556,28 @@ $('faster').onclick = () => speed(10);
 $('pMode').onchange = (e) => {
   pause();
   settings.mode = e.target.value;
+  view = settings.view = 'full';
   saveSettings();
-  outline = false;
   applyView();
   setButtons();
   e.target.blur();
 };
-$('pView').onclick = () => {
+$('pView').onchange = (e) => {
+  const chosen = e.target.value; // pause()가 선택 칸을 되돌리기 전에 읽는다
   pause();
-  outline = !outline;
+  view = settings.view = chosen;
+  saveSettings();
   applyView();
   setButtons();
-  status(outline ? '요점 보기 · 화면 터치나 리모컨으로 넘깁니다' : '');
+  status(view === 'full' ? '' : '요점 보기 · 화면 터치나 리모컨으로 넘깁니다');
+  e.target.blur();
+};
+$('pMap').onclick = () => {
+  settings.map = !settings.map;
+  saveSettings();
+  layout();
+  nodeAt = -1;
+  if (settings.map) drawMap();
 };
 $('pOutline').onclick = () => { drawOutline(); $('outline').hidden = !$('outline').hidden; };
 $('outlineClose').onclick = () => { $('outline').hidden = true; };
@@ -488,7 +626,7 @@ stage.addEventListener('pointerup', () => {
   if (!d) return;
   if (d.moved) seek(pos);
   else if (d.cue !== undefined) openCard(Number(d.cue));
-  else if (mode() === 'touch') (d.x < stage.clientWidth * 0.25 ? prev : next)();
+  else if (mode() === 'touch') (d.x - stage.offsetLeft < stage.clientWidth * 0.25 ? prev : next)();
   else if (playing && recognizer && performance.now() - voiceAt > STALE) { pause(); play(); } // 인식이 멈춘 듯하면 다시 연결
   else { toggle(); if (!playing) status('일시정지 · 화면을 누르면 이어집니다'); }
 });
