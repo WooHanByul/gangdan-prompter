@@ -1,5 +1,5 @@
 // 청중 화면: 같은 기기의 발표 화면이 보내는 것만 보여 준다
-import { renderShow, CHANNEL } from './show.js?v=2';
+import { renderShow, CHANNEL } from './show.js?v=3';
 
 const box = document.getElementById('show');
 const hint = document.getElementById('hint');

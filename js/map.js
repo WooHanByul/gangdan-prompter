@@ -1,10 +1,22 @@
 // 요점 도표의 자료 (화면과 무관). 직접 고친 도표는 원고에 map: [{name, keys, tone, anchor, at}]로 저장한다.
 // anchor는 시작 문단의 앞 글자, at은 그 문단의 순번이라 원고를 고쳐도 자리를 다시 찾는다.
 
-export const TONES = ['기', '승', '전', '결'];
+export const TONES = ['기', '승', '전', '결', '예화'];
+const STORY = 4;
 
-// 정하지 않은 칸의 색: 처음은 '기', 끝은 '결', 사이는 차례로 '승'·'전'
-export const autoTone = (i, count) => (count < 2 ? 0 : Math.round((i * 3) / (count - 1)));
+// 칸마다의 색 번호. 정하지 않은 칸은 제목에 '예화'가 있으면 예화,
+// 나머지는 처음이 '기', 끝이 '결', 사이가 차례로 '승'·'전'. 예화 칸은 차례에서 뺀다.
+export function tonesFor(nodes) {
+  const tones = nodes.map((n) => n.tone ?? (/예화/.test(n.name) ? STORY : null));
+  const count = tones.filter((t) => t !== STORY).length;
+  let i = 0;
+  return tones.map((t) => {
+    if (t === STORY) return t;
+    const auto = count < 2 ? 0 : Math.round((i * 3) / (count - 1));
+    i++;
+    return t ?? auto;
+  });
+}
 
 export const anchorOf = (text) => String(text).trim().slice(0, 40);
 
@@ -16,7 +28,7 @@ export function cleanMap(list) {
   return list.slice(0, 40).map((n) => ({
     name: String(n?.name ?? '').slice(0, 60),
     keys: Array.isArray(n?.keys) ? splitKeys(n.keys.join(',')) : [],
-    tone: [0, 1, 2, 3].includes(n?.tone) ? n.tone : null,
+    tone: TONES[n?.tone] && Number.isInteger(n.tone) ? n.tone : null,
     anchor: anchorOf(n?.anchor ?? ''),
     at: Number.isInteger(n?.at) && n.at >= 0 ? n.at : 0,
   }));

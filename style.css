@@ -94,8 +94,9 @@ main { background:#0f1621; flex:1; min-width:0; display:flex; flex-direction:col
 [data-tone="1"] { --tone:#16a36a; }
 [data-tone="2"] { --tone:#dd8410; }
 [data-tone="3"] { --tone:#d6456b; }
+[data-tone="4"] { --tone:#8b5cf6; }
 #mapList button { display:flex; align-items:center; gap:8px; width:100%; text-align:left; font-size:17px; font-weight:700; line-height:1.35; word-break:keep-all; background:color-mix(in srgb, var(--tone) 26%, #10131a); border:2px solid var(--tone); border-radius:12px; padding:9px 10px; }
-#mapList i { flex:none; width:26px; height:26px; border-radius:50%; background:var(--tone); color:#fff; font-style:normal; font-size:13px; line-height:26px; text-align:center; }
+#mapList i { flex:none; min-width:26px; height:26px; padding:0 4px; border-radius:13px; background:var(--tone); color:#fff; font-style:normal; font-size:13px; line-height:26px; text-align:center; }
 #mapList li.now > button { background:var(--tone); border-color:#fff; box-shadow:0 0 0 3px color-mix(in srgb, var(--tone) 55%, transparent); }
 #mapList li.now > button i { background:#fff; color:#14161a; }
 #mapList li.done > button { opacity:.45; }

@@ -1,14 +1,14 @@
 // 설교·강의 화면. 위치(pos)는 "읽은 글자 수"로 관리하므로 글자 크기를 바꿔도 유지된다.
-import { countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp } from './core.js?v=2';
-import { splitMarks, parseCue, findCard, activeCue } from './cue.js?v=2';
-import { allocate, progress, clock, overText, plainName } from './timing.js?v=2';
-import { BULLET, pickPoints, stepList, nextStep, prevStep, keyAction } from './nav.js?v=2';
-import { headingSec } from './doc.js?v=2';
-import { pickKeys, currentNode, groupChunks } from './keys.js?v=2';
-import { TONES, autoTone, cleanMap, findBlock } from './map.js?v=2';
-import { renderShow, CHANNEL } from './show.js?v=2';
-import { settings, saveSettings } from './settings.js?v=2';
-import { createRecognizer, voiceSupported } from './voice.js?v=2';
+import { countChars, buildIndex, matchPosition, relockPosition, interpolate, smoothDamp } from './core.js?v=3';
+import { splitMarks, parseCue, findCard, activeCue } from './cue.js?v=3';
+import { allocate, progress, clock, overText, plainName } from './timing.js?v=3';
+import { BULLET, pickPoints, stepList, nextStep, prevStep, keyAction } from './nav.js?v=3';
+import { headingSec } from './doc.js?v=3';
+import { pickKeys, currentNode, groupChunks } from './keys.js?v=3';
+import { TONES, tonesFor, cleanMap, findBlock } from './map.js?v=3';
+import { renderShow, CHANNEL } from './show.js?v=3';
+import { settings, saveSettings } from './settings.js?v=3';
+import { createRecognizer, voiceSupported } from './voice.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 const root = $('prompter'), stage = $('stage'), content = $('content');
@@ -179,11 +179,12 @@ function buildKeys() {
 // 왼쪽 도표: 위에서 아래로 이어지는 흐름. 지금 칸에는 요점 단어를 가지로 보인다
 function drawMap() {
   nodeAt = nodes.length ? currentNode(nodes, pos) : -1;
+  const tones = tonesFor(nodes.map((n) => ({ name: n.name, tone: n.tone ?? null })));
   $('mapList').replaceChildren(...nodes.map((n, i) => {
     const li = document.createElement('li');
     const go = document.createElement('button');
     const num = document.createElement('i');
-    const tone = n.tone ?? autoTone(i, nodes.length);
+    const tone = tones[i];
     li.dataset.tone = tone;
     num.textContent = TONES[tone];
     const name = document.createElement('span');

@@ -1,12 +1,12 @@
 // 원고 편집 중에 여는 창: 대지·시간, 도표, 성경 본문, 슬라이드
-import * as db from './db.js?v=2';
-import { headingSec, spokenText, toElement } from './doc.js?v=2';
-import { findCard } from './cue.js?v=2';
-import { allocate, clock, plainName } from './timing.js?v=2';
-import { countChars } from './core.js?v=2';
-import { mapDraft } from './prompter.js?v=2';
-import { TONES, autoTone, anchorOf, splitKeys } from './map.js?v=2';
-import { settings } from './settings.js?v=2';
+import * as db from './db.js?v=3';
+import { headingSec, spokenText, toElement } from './doc.js?v=3';
+import { findCard } from './cue.js?v=3';
+import { allocate, clock, plainName } from './timing.js?v=3';
+import { countChars } from './core.js?v=3';
+import { mapDraft } from './prompter.js?v=3';
+import { TONES, tonesFor, anchorOf, splitKeys } from './map.js?v=3';
+import { settings } from './settings.js?v=3';
 
 const $ = (id) => document.getElementById(id);
 
@@ -88,21 +88,28 @@ export function initLibrary(ctx) {
     $('mapReset').disabled = !ctx.current().map?.length;
     $('mapState').textContent = ctx.current().map?.length ? '직접 고친 도표를 쓰고 있습니다.' : '자동으로 만든 도표입니다. 고치면 이 내용으로 저장됩니다.';
   }
+  // 색 띠와 "자동 (…)" 글자를 지금 제목·순서에 맞춘다
+  function paintMapRows() {
+    const tones = tonesFor(draft.nodes);
+    [...$('mapRows').children].forEach((li, i) => {
+      li.dataset.tone = tones[i];
+      const auto = tonesFor(draft.nodes.map((n, k) => (k === i ? { ...n, tone: null } : n)))[i];
+      li.querySelector('select option').textContent = `자동 (${TONES[auto]})`;
+    });
+  }
   function drawMapRows() {
     const make = (tag, props) => Object.assign(document.createElement(tag), props);
     $('mapRows').replaceChildren(...draft.nodes.map((n, i) => {
       const li = make('li', {});
-      const paint = () => { li.dataset.tone = n.tone ?? autoTone(i, draft.nodes.length); };
-      paint();
       const tone = make('select', { ariaLabel: '색' });
       tone.append(
-        make('option', { value: '', textContent: `자동 (${TONES[autoTone(i, draft.nodes.length)]})` }),
+        make('option', { value: '' }),
         ...TONES.map((t, k) => make('option', { value: String(k), textContent: t })),
       );
       tone.value = n.tone === null ? '' : String(n.tone);
-      tone.onchange = () => { n.tone = tone.value === '' ? null : Number(tone.value); paint(); saveMap(); };
+      tone.onchange = () => { n.tone = tone.value === '' ? null : Number(tone.value); paintMapRows(); saveMap(); };
       const name = make('input', { className: 'grow', value: n.name, maxLength: 60, placeholder: '칸 제목', ariaLabel: '칸 제목' });
-      name.oninput = () => { n.name = name.value; saveMap(); };
+      name.oninput = () => { n.name = name.value; paintMapRows(); saveMap(); };
       const del = make('button', { className: 'danger', textContent: '삭제', disabled: draft.nodes.length < 2 });
       del.onclick = () => { draft.nodes.splice(i, 1); saveMap(); drawMapRows(); };
       const keys = make('input', { className: 'full', value: n.keys.join(', '), placeholder: '핵심 낱말 (쉼표로 구분)', ariaLabel: '핵심 낱말' });
@@ -123,6 +130,7 @@ export function initLibrary(ctx) {
       li.append(tone, name, del, keys, where);
       return li;
     }));
+    paintMapRows();
   }
   $('mapBtn').onclick = () => {
     loadMap();
